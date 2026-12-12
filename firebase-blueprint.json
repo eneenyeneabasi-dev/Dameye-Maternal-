@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile storing account display name, email, and preferred workspace mode.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "workspaceMode": {
+          "type": "string",
+          "enum": ["mother", "midwife"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "workspaceMode", "updatedAt"]
+    },
+    "CarePlan": {
+      "title": "CarePlan",
+      "description": "Master maternal and postpartum care record shared between an expectant mother and her assigned midwife.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "midwifeUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "midwifeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dueDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "bloodType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "parity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["nominal", "monitor", "urgent"]
+        },
+        "birthPreference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "completedGuideItems": {
+          "type": "array"
+        },
+        "completedPostpartumItems": {
+          "type": "array"
+        },
+        "epdsScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "midwifeUid",
+        "patientName",
+        "midwifeName",
+        "dueDate",
+        "bloodType",
+        "parity",
+        "riskLevel",
+        "birthPreference",
+        "completedGuideItems",
+        "completedPostpartumItems",
+        "epdsScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VitalReading": {
+      "title": "VitalReading",
+      "description": "Blood pressure, maternal weight, fetal heart rate, and symptom reading logged under a care plan.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "loggedByRole": {
+          "type": "string",
+          "enum": ["mother", "midwife"]
+        },
+        "systolic": {
+          "type": "number"
+        },
+        "diastolic": {
+          "type": "number"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "fetalHeartBpm": {
+          "type": "number"
+        },
+        "symptoms": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "triageStatus": {
+          "type": "string",
+          "enum": ["nominal", "monitor", "urgent"]
+        },
+        "recordedDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "loggedByRole",
+        "systolic",
+        "diastolic",
+        "weightKg",
+        "fetalHeartBpm",
+        "symptoms",
+        "triageStatus",
+        "recordedDate",
+        "createdAt"
+      ]
+    },
+    "KickSession": {
+      "title": "KickSession",
+      "description": "Fetal movement kick-counting session logged under a care plan.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kickCount": {
+          "type": "number"
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["reassuring", "monitoring", "contact_midwife"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "recordedDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "kickCount",
+        "durationMinutes",
+        "status",
+        "notes",
+        "recordedDate",
+        "createdAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled prenatal, ultrasound, lab, or postpartum care visit.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "scheduledDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "scheduledTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "gestationalWeek": {
+          "type": "number"
+        },
+        "visitType": {
+          "type": "string",
+          "enum": ["prenatal", "ultrasound", "lab", "postpartum"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "completed", "cancelled"]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "title",
+        "scheduledDate",
+        "scheduledTime",
+        "gestationalWeek",
+        "visitType",
+        "status",
+        "location",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareNote": {
+      "title": "CareNote",
+      "description": "Shared clinical note, maternal education prescription, or postpartum follow-up guidance.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["mother", "midwife"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["clinical", "education", "postpartum", "birth_plan"]
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "authorRole",
+        "category",
+        "body",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile containing PII and workspace mode."
+    },
+    "/carePlans/{carePlanId}": {
+      "schema": { "$ref": "#/entities/CarePlan" },
+      "description": "Master care plan document owned by the expectant mother and optionally shared with an assigned midwife."
+    },
+    "/carePlans/{carePlanId}/vitals/{vitalId}": {
+      "schema": { "$ref": "#/entities/VitalReading" },
+      "description": "Maternal vital signs and symptom entries under a care plan."
+    },
+    "/carePlans/{carePlanId}/kickSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/KickSession" },
+      "description": "Fetal movement kick count logs under a care plan."
+    },
+    "/carePlans/{carePlanId}/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Prenatal and postpartum clinical appointments under a care plan."
+    },
+    "/carePlans/{carePlanId}/careNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/CareNote" },
+      "description": "Clinical and educational care notes under a care plan."
+    }
+  }
+}

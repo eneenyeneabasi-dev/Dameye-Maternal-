@@ -1,0 +1,6 @@
+{
+  "name": "Clara Maternal",
+  "description": "Clinical-grade pregnancy guidance, maternal health education, postpartum recovery, and midwife care coordination platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

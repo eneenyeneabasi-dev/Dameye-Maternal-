@@ -1,0 +1,306 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'workspaceMode', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'workspaceMode', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.email, 3, 120)
+        && data.workspaceMode in ['mother', 'midwife']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCarePlan(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'midwifeUid', 'patientName', 'midwifeName', 'dueDate',
+          'bloodType', 'parity', 'riskLevel', 'birthPreference',
+          'completedGuideItems', 'completedPostpartumItems', 'epdsScore',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'midwifeUid', 'patientName', 'midwifeName', 'dueDate',
+          'bloodType', 'parity', 'riskLevel', 'birthPreference',
+          'completedGuideItems', 'completedPostpartumItems', 'epdsScore',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && (data.midwifeUid == '' || isValidId(data.midwifeUid))
+        && isValidString(data.patientName, 1, 80)
+        && isValidString(data.midwifeName, 1, 80)
+        && isValidDateString(data.dueDate)
+        && isValidString(data.bloodType, 1, 12)
+        && isValidString(data.parity, 1, 40)
+        && data.riskLevel in ['nominal', 'monitor', 'urgent']
+        && isValidString(data.birthPreference, 1, 240)
+        && isValidStringArray(data.completedGuideItems, 40)
+        && isValidStringArray(data.completedPostpartumItems, 40)
+        && data.epdsScore is number && data.epdsScore >= 0 && data.epdsScore <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isCarePlanMember(carePlanData) {
+      return isSignedIn() && (
+        carePlanData.ownerUid == request.auth.uid ||
+        (carePlanData.midwifeUid != '' && carePlanData.midwifeUid == request.auth.uid)
+      );
+    }
+
+    function parentCarePlan(carePlanId) {
+      return get(/databases/$(database)/documents/carePlans/$(carePlanId));
+    }
+
+    function isParentMember(carePlanId) {
+      return exists(/databases/$(database)/documents/carePlans/$(carePlanId))
+        && isCarePlanMember(parentCarePlan(carePlanId).data);
+    }
+
+    function isValidVitalReading(data) {
+      return data.keys().hasAll([
+          'authorUid', 'loggedByRole', 'systolic', 'diastolic', 'weightKg',
+          'fetalHeartBpm', 'symptoms', 'triageStatus', 'recordedDate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'loggedByRole', 'systolic', 'diastolic', 'weightKg',
+          'fetalHeartBpm', 'symptoms', 'triageStatus', 'recordedDate', 'createdAt'
+        ])
+        && isValidId(data.authorUid)
+        && data.authorUid == request.auth.uid
+        && data.loggedByRole in ['mother', 'midwife']
+        && data.systolic is number && data.systolic >= 50 && data.systolic <= 260
+        && data.diastolic is number && data.diastolic >= 30 && data.diastolic <= 160
+        && data.weightKg is number && data.weightKg >= 30 && data.weightKg <= 250
+        && data.fetalHeartBpm is number && data.fetalHeartBpm >= 0 && data.fetalHeartBpm <= 220
+        && isValidString(data.symptoms, 0, 300)
+        && data.triageStatus in ['nominal', 'monitor', 'urgent']
+        && isValidDateString(data.recordedDate)
+        && data.createdAt == request.time;
+    }
+
+    function isValidKickSession(data) {
+      return data.keys().hasAll([
+          'authorUid', 'kickCount', 'durationMinutes', 'status', 'notes', 'recordedDate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'kickCount', 'durationMinutes', 'status', 'notes', 'recordedDate', 'createdAt'
+        ])
+        && isValidId(data.authorUid)
+        && data.authorUid == request.auth.uid
+        && data.kickCount is number && data.kickCount >= 0 && data.kickCount <= 100
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 300
+        && data.status in ['reassuring', 'monitoring', 'contact_midwife']
+        && isValidString(data.notes, 0, 240)
+        && isValidDateString(data.recordedDate)
+        && data.createdAt == request.time;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'authorUid', 'title', 'scheduledDate', 'scheduledTime',
+          'gestationalWeek', 'visitType', 'status', 'location', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'title', 'scheduledDate', 'scheduledTime',
+          'gestationalWeek', 'visitType', 'status', 'location', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.authorUid)
+        && isValidString(data.title, 1, 100)
+        && isValidDateString(data.scheduledDate)
+        && isValidString(data.scheduledTime, 1, 24)
+        && data.gestationalWeek is number && data.gestationalWeek >= 1 && data.gestationalWeek <= 46
+        && data.visitType in ['prenatal', 'ultrasound', 'lab', 'postpartum']
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && isValidString(data.location, 1, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCareNote(data) {
+      return data.keys().hasAll([
+          'authorUid', 'authorName', 'authorRole', 'category', 'body', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'authorName', 'authorRole', 'category', 'body', 'createdAt'
+        ])
+        && isValidId(data.authorUid)
+        && data.authorUid == request.auth.uid
+        && isValidString(data.authorName, 1, 80)
+        && data.authorRole in ['mother', 'midwife']
+        && data.category in ['clinical', 'education', 'postpartum', 'birth_plan']
+        && isValidString(data.body, 1, 1000)
+        && data.createdAt == request.time;
+    }
+
+    // Private User Profile (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming());
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'workspaceMode', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Master Care Plans
+    match /carePlans/{carePlanId} {
+      allow get: if isValidId(carePlanId) && isCarePlanMember(existing());
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.midwifeUid == request.auth.uid
+      );
+      allow create: if isValidId(carePlanId)
+        && isVerifiedUser()
+        && isValidCarePlan(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(carePlanId)
+        && isVerifiedUser()
+        && isCarePlanMember(existing())
+        && isValidCarePlan(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'patientName', 'midwifeName', 'dueDate', 'bloodType', 'parity',
+            'riskLevel', 'birthPreference', 'completedGuideItems',
+            'completedPostpartumItems', 'epdsScore', 'updatedAt'
+          ]) ||
+          (existing().midwifeUid == '' && incoming().midwifeUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['midwifeUid', 'midwifeName', 'updatedAt']))
+        );
+      allow delete: if isValidId(carePlanId)
+        && isVerifiedUser()
+        && existing().ownerUid == request.auth.uid;
+
+      // Vitals Subcollection
+      match /vitals/{vitalId} {
+        allow get: if isValidId(carePlanId) && isValidId(vitalId) && isParentMember(carePlanId);
+        allow list: if isValidId(carePlanId) && isParentMember(carePlanId);
+        allow create: if isValidId(carePlanId)
+          && isValidId(vitalId)
+          && isVerifiedUser()
+          && isValidVitalReading(incoming())
+          && isParentMember(carePlanId);
+        allow update: if false;
+        allow delete: if isValidId(carePlanId)
+          && isValidId(vitalId)
+          && isVerifiedUser()
+          && existing().authorUid == request.auth.uid
+          && isParentMember(carePlanId);
+      }
+
+      // Kick Sessions Subcollection
+      match /kickSessions/{sessionId} {
+        allow get: if isValidId(carePlanId) && isValidId(sessionId) && isParentMember(carePlanId);
+        allow list: if isValidId(carePlanId) && isParentMember(carePlanId);
+        allow create: if isValidId(carePlanId)
+          && isValidId(sessionId)
+          && isVerifiedUser()
+          && isValidKickSession(incoming())
+          && isParentMember(carePlanId);
+        allow update: if false;
+        allow delete: if isValidId(carePlanId)
+          && isValidId(sessionId)
+          && isVerifiedUser()
+          && existing().authorUid == request.auth.uid
+          && isParentMember(carePlanId);
+      }
+
+      // Appointments Subcollection
+      match /appointments/{appointmentId} {
+        allow get: if isValidId(carePlanId) && isValidId(appointmentId) && isParentMember(carePlanId);
+        allow list: if isValidId(carePlanId) && isParentMember(carePlanId);
+        allow create: if isValidId(carePlanId)
+          && isValidId(appointmentId)
+          && isVerifiedUser()
+          && isValidAppointment(incoming())
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && isParentMember(carePlanId);
+        allow update: if isValidId(carePlanId)
+          && isValidId(appointmentId)
+          && isVerifiedUser()
+          && isValidAppointment(incoming())
+          && existing().status == 'scheduled'
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'scheduledDate', 'scheduledTime', 'location', 'title', 'updatedAt'
+          ])
+          && isParentMember(carePlanId);
+        allow delete: if isValidId(carePlanId)
+          && isValidId(appointmentId)
+          && isVerifiedUser()
+          && isParentMember(carePlanId);
+      }
+
+      // Care Notes Subcollection
+      match /careNotes/{noteId} {
+        allow get: if isValidId(carePlanId) && isValidId(noteId) && isParentMember(carePlanId);
+        allow list: if isValidId(carePlanId) && isParentMember(carePlanId);
+        allow create: if isValidId(carePlanId)
+          && isValidId(noteId)
+          && isVerifiedUser()
+          && isValidCareNote(incoming())
+          && isParentMember(carePlanId);
+        allow update: if false;
+        allow delete: if isValidId(carePlanId)
+          && isValidId(noteId)
+          && isVerifiedUser()
+          && existing().authorUid == request.auth.uid
+          && isParentMember(carePlanId);
+      }
+    }
+  }
+}
